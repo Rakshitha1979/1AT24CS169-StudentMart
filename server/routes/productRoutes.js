@@ -1,212 +1,136 @@
-
-import express from "express";
-import multer from "multer";
-import path from "path";
-import fs from "fs";
-import { fileURLToPath } from "url";
-
-import Product from "../models/Product.js";
-import { protect, requireAdmin } from "../middleware/authMiddleware.js";
+const express = require("express");
+const Product = require("../models/Product");
 
 const router = express.Router();
 
-// Resolve the correct server/uploads directory
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const uploadDir = path.resolve(__dirname, "../uploads");
-
-// Create uploads directory if it does not exist
-fs.mkdirSync(uploadDir, { recursive: true });
-
-console.log("Product upload directory:", uploadDir);
-
-// Multer storage configuration
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadDir);
-  },
-
-  filename: (_req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    const uniqueName = `${Date.now()}-${Math.round(
-      Math.random() * 1e9
-    )}${extension}`;
-
-    cb(null, uniqueName);
-  }
-});
-
-// Validate image file types
-const fileFilter = (_req, file, cb) => {
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-  if (allowedTypes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only JPG, PNG, and WEBP images are allowed."));
-  }
-};
-
-// Multer upload configuration
-const upload = multer({
-  storage,
-  fileFilter,
-  limits: {
-    fileSize: 5 * 1024 * 1024 // 5 MB
-  }
-});
-
-// Helper to delete an image safely
-const deleteImage = (imageUrl) => {
-  if (!imageUrl || !imageUrl.startsWith("/uploads/")) {
-    return;
-  }
-
-  const filename = path.basename(imageUrl);
-  const imagePath = path.join(uploadDir, filename);
-
-  if (fs.existsSync(imagePath)) {
-    fs.unlinkSync(imagePath);
-  }
-};
-
-// GET all products (customer and admin)
-router.get("/", async (_req, res, next) => {
-  try {
-    const products = await Product.find().sort({ createdAt: -1 });
-    res.json(products);
-  } catch (error) {
-    next(error);
-  }
-});
-
-// GET single product
-router.get("/:id", async (req, res, next) => {
-  try {
-    const product = await Product.findById(req.params.id);
-
-    if (!product) {
-      return res.status(404).json({
-        message: "Product not found"
-      });
-    }
-
-    res.json(product);
-  } catch (error) {
-    next(error);
-  }
-});
-
-// ADD product (Admin only)
-router.post(
-  "/",
-  protect,
-  requireAdmin,
-  upload.single("image"),
-  async (req, res, next) => {
+// GET all products, with optional search, category and price sorting
+router.get("/", async (req, res) => {
     try {
-      const { name, description, price, category, stock } = req.body;
+        const { search, category, sort } = req.query;
+        const filter = {};
 
-      if (!name || !description || !price || !category) {
-        if (req.file) deleteImage(`/uploads/${req.file.filename}`);
+        if (search) {
+            filter.name = {
+                $regex: search,
+                $options: "i"
+            };
+        }
 
-        return res.status(400).json({
-          message: "Please provide all required product details."
-        });
-      }
+        if (category && category !== "All") {
+            filter.category = category;
+        }
 
-      const product = await Product.create({
-        name,
-        description,
-        price: Number(price),
-        category,
-        stock: Number(stock || 0),
-        imageUrl: req.file ? `/uploads/${req.file.filename}` : ""
-      });
+        let query = Product.find(filter);
 
-      res.status(201).json({
-        message: "Product added successfully",
-        product
-      });
+        if (sort === "lowToHigh") {
+            query = query.sort({ price: 1 });
+        } else if (sort === "highToLow") {
+            query = query.sort({ price: -1 });
+        }
+
+        const products = await query.exec();
+
+        res.json(products);
     } catch (error) {
-      if (req.file) deleteImage(`/uploads/${req.file.filename}`);
-      next(error);
+        console.error("Fetch products error:", error);
+        res.status(500).json({
+            message: "Unable to fetch products"
+        });
     }
-  }
-);
+});
 
-// UPDATE product (Admin only)
-router.put(
-  "/:id",
-  protect,
-  requireAdmin,
-  upload.single("image"),
-  async (req, res, next) => {
+// GET a single product
+router.get("/:id", async (req, res) => {
     try {
-      const product = await Product.findById(req.params.id);
+        const { id } = req.params;
 
-      if (!product) {
-        if (req.file) deleteImage(`/uploads/${req.file.filename}`);
+        if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+            return res.status(400).json({
+                message: "Invalid product ID"
+            });
+        }
 
-        return res.status(404).json({
-          message: "Product not found"
-        });
-      }
+        const product = await Product.findById(id);
 
-      const { name, description, price, category, stock } = req.body;
+        if (!product) {
+            return res.status(404).json({
+                message: "Product not found"
+            });
+        }
 
-      if (name !== undefined) product.name = name;
-      if (description !== undefined) product.description = description;
-      if (price !== undefined) product.price = Number(price);
-      if (category !== undefined) product.category = category;
-      if (stock !== undefined) product.stock = Number(stock);
-
-      // Replace image only when a new image is uploaded
-      if (req.file) {
-        deleteImage(product.imageUrl);
-        product.imageUrl = `/uploads/${req.file.filename}`;
-      }
-
-      await product.save();
-
-      res.json({
-        message: "Product updated successfully",
-        product
-      });
+        res.json(product);
     } catch (error) {
-      if (req.file) deleteImage(`/uploads/${req.file.filename}`);
-      next(error);
+        console.error("Fetch product error:", error);
+        res.status(500).json({
+            message: "Unable to fetch product"
+        });
     }
-  }
-);
+});
 
-// DELETE product (Admin only)
-router.delete(
-  "/:id",
-  protect,
-  requireAdmin,
-  async (req, res, next) => {
+// ADD a product
+router.post("/", async (req, res) => {
     try {
-      const product = await Product.findById(req.params.id);
+        const {
+            name,
+            description,
+            price,
+            category,
+            image,
+            stock
+        } = req.body;
 
-      if (!product) {
-        return res.status(404).json({
-          message: "Product not found"
+        if (
+            typeof name !== "string" || !name.trim() ||
+            typeof description !== "string" || !description.trim() ||
+            typeof category !== "string" || !category.trim()
+        ) {
+            return res.status(400).json({
+                message: "Name, description and category are required"
+            });
+        }
+
+        const parsedPrice = Number(price);
+        const parsedStock = stock === undefined || stock === ""
+            ? 0
+            : Number(stock);
+
+        if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+            return res.status(400).json({
+                message: "Price must be a non-negative number"
+            });
+        }
+
+        if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+            return res.status(400).json({
+                message: "Stock must be a non-negative whole number"
+            });
+        }
+
+        if (image !== undefined && typeof image !== "string") {
+            return res.status(400).json({
+                message: "Image must be a URL string"
+            });
+        }
+
+        const product = await Product.create({
+            name: name.trim(),
+            description: description.trim(),
+            price: parsedPrice,
+            category: category.trim(),
+            image: image?.trim() || "",
+            stock: parsedStock
         });
-      }
 
-      deleteImage(product.imageUrl);
-
-      await product.deleteOne();
-
-      res.json({
-        message: "Product deleted successfully"
-      });
+        res.status(201).json({
+            message: "Product added successfully",
+            product
+        });
     } catch (error) {
-      next(error);
+        console.error("Add product error:", error);
+        res.status(500).json({
+            message: "Unable to add product"
+        });
     }
-  }
-);
+});
 
-export default router;
+module.exports = router;
