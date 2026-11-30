@@ -1,5 +1,5 @@
-const express = require("express");
-const Product = require("../models/Product");
+import express from "express";
+import Product from "../models/Product.js";
 
 const router = express.Router();
 
@@ -33,6 +33,7 @@ router.get("/", async (req, res) => {
         res.json(products);
     } catch (error) {
         console.error("Fetch products error:", error);
+
         res.status(500).json({
             message: "Unable to fetch products"
         });
@@ -61,6 +62,7 @@ router.get("/:id", async (req, res) => {
         res.json(product);
     } catch (error) {
         console.error("Fetch product error:", error);
+
         res.status(500).json({
             message: "Unable to fetch product"
         });
@@ -90,9 +92,11 @@ router.post("/", async (req, res) => {
         }
 
         const parsedPrice = Number(price);
-        const parsedStock = stock === undefined || stock === ""
-            ? 0
-            : Number(stock);
+
+        const parsedStock =
+            stock === undefined || stock === ""
+                ? 0
+                : Number(stock);
 
         if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
             return res.status(400).json({
@@ -127,10 +131,11 @@ router.post("/", async (req, res) => {
         });
     } catch (error) {
         console.error("Add product error:", error);
+
         res.status(500).json({
             message: "Unable to add product"
         });
     }
 });
 
-module.exports = router;
+export default router;
