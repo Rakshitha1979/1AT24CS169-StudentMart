@@ -17,14 +17,27 @@ const orderSchema = new mongoose.Schema({
     state: { type: String, required: true },
     pincode: { type: String, required: true }
   },
-  paymentMethod: { type: String, enum: ["COD"], default: "COD" },
-  paymentStatus: { type: String, enum: ["PENDING", "PAID"], default: "PENDING" },
+  paymentMethod: {
+    type: String,
+    enum: ["COD", "UPI", "CARD", "NETBANKING"],
+    default: "COD"
+  },
+  paymentStatus: {
+    type: String,
+    enum: ["PENDING", "PAID", "FAILED"],
+    default: "PENDING"
+  },
   orderStatus: {
     type: String,
     enum: ["PLACED", "CONFIRMED", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED"],
     default: "PLACED"
   },
-  totalAmount: { type: Number, required: true, min: 0 }
+  subtotal: { type: Number, default: 0, min: 0 },
+  deliveryFee: { type: Number, default: 0, min: 0 },
+  totalAmount: { type: Number, required: true, min: 0 },
+  razorpayOrderId: { type: String, default: "" },
+  razorpayPaymentId: { type: String, default: "" },
+  clientRequestId: { type: String, default: "" }
 }, { timestamps: true });
 
 export default mongoose.model("Order", orderSchema);

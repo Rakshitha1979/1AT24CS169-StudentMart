@@ -15,7 +15,7 @@ export async function protect(req, res, next) {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     const user = await User.findById(decoded.id).select(
-      "name email role phone address"
+      "name email role phone department year address savedAddresses"
     );
 
     if (!user) {

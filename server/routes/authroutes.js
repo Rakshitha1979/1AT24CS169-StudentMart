@@ -23,7 +23,10 @@ function userResponse(user) {
     email: user.email,
     role: user.role,
     phone: user.phone || "",
-    address: user.address || ""
+    department: user.department || "",
+    year: user.year || "",
+    address: user.address || "",
+    savedAddresses: user.savedAddresses || []
   };
 }
 
