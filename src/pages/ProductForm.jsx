@@ -4,7 +4,19 @@ import { ArrowLeft, Save } from "lucide-react";
 import api, { API_BASE } from "../api";
 import { useProducts } from "../context/ProductContext";
 
-const categories=["Electronics","Books","Stationery","Accessories","Clothing","Other"];
+const categories = [
+  "Electronics",
+  "Books",
+  "Stationery",
+  "Laptop Accessories",
+  "Bags & Backpacks",
+  "Hostel Essentials",
+  "Lab & Engineering",
+  "Daily Use",
+  "Accessories",
+  "Clothing",
+  "Other"
+];
 
 export default function ProductForm({editing=false}) {
   const {id}=useParams(); const navigate=useNavigate(); const {addProduct,updateProduct}=useProducts();

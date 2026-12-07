@@ -198,6 +198,20 @@ export default function ProductDetail() {
 
           <p className="sm-detail-desc">{product.description}</p>
 
+          {Array.isArray(product.specifications) && product.specifications.length > 0 && (
+            <div className="sm-detail-specs">
+              <h3>Specifications</h3>
+              <div className="sm-specs-grid">
+                {product.specifications.map((spec, idx) => (
+                  <div className="sm-spec-row" key={idx}>
+                    <span>{spec.label}</span>
+                    <strong>{spec.value}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="sm-detail-controls">
             <div className="sm-detail-qty">
               <span>Quantity</span>

@@ -264,6 +264,13 @@ export function CheckoutPage() {
   }, []);
 
   useEffect(() => {
+    const def = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+    if (def && (selectedAddressId === "custom" || !savedAddresses.some((a) => a._id === selectedAddressId))) {
+      setSelectedAddressId(def._id);
+    }
+  }, [savedAddresses]);
+
+  useEffect(() => {
     if (selectedAddressId !== "custom") {
       const found = savedAddresses.find((a) => a._id === selectedAddressId);
       if (found) {

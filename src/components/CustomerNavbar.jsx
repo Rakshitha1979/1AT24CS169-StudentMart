@@ -20,9 +20,14 @@ import { useWishlist } from "../context/WishlistContext";
 import LocationModal from "./LocationModal";
 
 const CATEGORIES = [
-  "Electronics",
   "Books",
   "Stationery",
+  "Electronics",
+  "Laptop Accessories",
+  "Bags & Backpacks",
+  "Hostel Essentials",
+  "Lab & Engineering",
+  "Daily Use",
   "Accessories",
   "Clothing",
   "Other"

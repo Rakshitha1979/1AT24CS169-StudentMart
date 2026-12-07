@@ -2,9 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
+  Backpack,
   BookOpen,
+  Coffee,
   Cpu,
+  Flame,
+  FlaskConical,
   GraduationCap,
+  Home,
   Laptop,
   Package,
   PenTool,
@@ -21,13 +26,31 @@ import { useProducts } from "../context/ProductContext";
 import { useWishlist } from "../context/WishlistContext";
 import ProductCard from "../components/ProductCard";
 
+export const ALL_CATEGORIES = [
+  "Books",
+  "Stationery",
+  "Electronics",
+  "Laptop Accessories",
+  "Bags & Backpacks",
+  "Hostel Essentials",
+  "Lab & Engineering",
+  "Daily Use",
+  "Accessories",
+  "Clothing",
+  "Other"
+];
+
 const CATEGORY_CARDS = [
-  { name: "Electronics", desc: "Gadgets & tech", icon: Cpu },
-  { name: "Books", desc: "Textbooks & guides", icon: BookOpen },
-  { name: "Stationery", desc: "Notebooks & pens", icon: PenTool },
-  { name: "Accessories", desc: "Bags & essentials", icon: Watch },
-  { name: "Clothing", desc: "Campus apparel", icon: Shirt },
-  { name: "Other", desc: "More campus finds", icon: Package }
+  { name: "Books", desc: "Textbooks & notes", icon: BookOpen },
+  { name: "Stationery", desc: "Pens & organizers", icon: PenTool },
+  { name: "Electronics", desc: "Audio & power", icon: Cpu },
+  { name: "Laptop Accessories", desc: "Stands, mice & hubs", icon: Laptop },
+  { name: "Bags & Backpacks", desc: "College bags", icon: Backpack },
+  { name: "Hostel Essentials", desc: "Kettle, desk & power", icon: Home },
+  { name: "Lab & Engineering", desc: "Lab coats & kits", icon: FlaskConical },
+  { name: "Daily Use", desc: "Bottles & lunchboxes", icon: Coffee },
+  { name: "Accessories", desc: "Campus gear", icon: Watch },
+  { name: "Clothing", desc: "Campus hoodies", icon: Shirt }
 ];
 
 export function ProductGrid({ products = [] }) {
@@ -47,14 +70,21 @@ export function ProductGrid({ products = [] }) {
 }
 
 // ==========================================
-// CUSTOMER HOME PAGE
+// CUSTOMER / PUBLIC HOME PAGE
 // ==========================================
 export function ShopDashboard() {
   const { products, loading, error } = useProducts();
 
   const featuredProducts = useMemo(() => {
+    const flagged = products.filter((p) => p.isFeatured && Number(p.stock || 0) > 0);
+    if (flagged.length >= 4) return flagged.slice(0, 4);
     const inStock = products.filter((p) => Number(p.stock || 0) > 0);
     return (inStock.length > 0 ? inStock : products).slice(0, 4);
+  }, [products]);
+
+  const bestSellers = useMemo(() => {
+    const flagged = products.filter((p) => p.isBestSeller);
+    return (flagged.length >= 4 ? flagged : products).slice(0, 4);
   }, [products]);
 
   const newArrivals = useMemo(() => {
@@ -63,12 +93,25 @@ export function ShopDashboard() {
       .slice(0, 4);
   }, [products]);
 
+  const studentEssentials = useMemo(() => {
+    const essentialCats = new Set([
+      "Hostel Essentials",
+      "Lab & Engineering",
+      "Stationery",
+      "Daily Use"
+    ]);
+    const matched = products.filter((p) => essentialCats.has(p.category));
+    return (matched.length >= 4 ? matched : products).slice(0, 4);
+  }, [products]);
+
   const discountedProducts = useMemo(() => {
-    return products.filter(
-      (p) =>
-        Number(p.discountPercent) > 0 ||
-        (Number(p.originalPrice) > Number(p.price) && Number(p.originalPrice) > 0)
-    );
+    return products
+      .filter(
+        (p) =>
+          Number(p.originalPrice) > Number(p.price) &&
+          Number(p.originalPrice) > 0
+      )
+      .slice(0, 4);
   }, [products]);
 
   return (
@@ -82,7 +125,7 @@ export function ShopDashboard() {
           <h1>Everything You Need for Campus Life.</h1>
           <p>Shop smarter. Study better. Live easier.</p>
           <div className="sm-hero-actions">
-            <Link to="/shop/products" className="sm-btn-primary">
+            <Link to="/products" className="sm-btn-primary">
               Shop Now <ArrowRight size={17} />
             </Link>
             <a href="#categories" className="sm-btn-secondary">
@@ -101,7 +144,7 @@ export function ShopDashboard() {
               </div>
               <div className="sm-hero-mini-item">
                 <GraduationCap size={22} />
-                <strong>6</strong>
+                <strong>{CATEGORY_CARDS.length}</strong>
                 <span>Campus Categories</span>
               </div>
               <div className="sm-hero-mini-item">
@@ -119,28 +162,28 @@ export function ShopDashboard() {
         </div>
       </section>
 
-      {/* B. CATEGORY SECTION */}
+      {/* B. SHOP BY CATEGORY */}
       <section id="categories">
         <div className="sm-section-head">
           <div>
             <span className="sm-section-eyebrow">BROWSE BY CATEGORY</span>
-            <h2>Shop Campus Categories</h2>
-            <p>Find curated essentials across every department of student life.</p>
+            <h2>Shop by Category</h2>
+            <p>Curated essentials across books, tech, hostel, and lab gear.</p>
           </div>
-          <Link to="/shop/products" className="sm-view-all">
+          <Link to="/products" className="sm-view-all">
             All Products <ArrowRight size={15} />
           </Link>
         </div>
 
-        <div className="sm-category-grid">
+        <div className="sm-category-grid sm-category-grid-5">
           {CATEGORY_CARDS.map(({ name, desc, icon: Icon }) => (
             <Link
               key={name}
-              to={`/shop/products?category=${encodeURIComponent(name)}`}
+              to={`/products?category=${encodeURIComponent(name)}`}
               className="sm-category-card"
             >
               <div className="sm-category-icon">
-                <Icon size={24} />
+                <Icon size={23} />
               </div>
               <strong>{name}</strong>
               <span>{desc}</span>
@@ -155,9 +198,9 @@ export function ShopDashboard() {
           <div>
             <span className="sm-section-eyebrow">CURATED FOR YOU</span>
             <h2>Featured Products</h2>
-            <p>Popular campus essentials ready to order right now.</p>
+            <p>Handpicked campus favorites ready to order right now.</p>
           </div>
-          <Link to="/shop/products" className="sm-view-all">
+          <Link to="/products" className="sm-view-all">
             View All <ArrowRight size={15} />
           </Link>
         </div>
@@ -177,65 +220,45 @@ export function ShopDashboard() {
         )}
       </section>
 
-      {/* D. SPECIAL OFFERS */}
-      <section>
-        <div className="sm-section-head">
-          <div>
-            <span className="sm-section-eyebrow">CAMPUS DEALS</span>
-            <h2>Special Offers & Highlights</h2>
-            <p>Smart ways to save on your semester essentials.</p>
-          </div>
-        </div>
-
-        <div className="sm-offers-grid">
-          <div className="sm-offer-banner primary">
+      {/* D. BEST SELLERS */}
+      {bestSellers.length > 0 && (
+        <section>
+          <div className="sm-section-head">
             <div>
-              <span className="sm-offer-tag">
-                <Tag size={12} /> SEMESTER ESSENTIALS
+              <span className="sm-section-eyebrow">
+                <Flame size={13} style={{ verticalAlign: "text-top" }} /> STUDENT FAVORITES
               </span>
-              <h3>Study Gear & Electronics</h3>
-              <p>
-                Upgrade your study desk with reliable electronics, stationery,
-                and academic tools priced for students.
-              </p>
-              <Link
-                to="/shop/products?category=Electronics"
-                className="sm-offer-cta"
-              >
-                Explore Electronics <ArrowRight size={15} />
-              </Link>
+              <h2>Best Sellers</h2>
+              <p>Most popular items across campus hostels and departments.</p>
             </div>
-            <div className="sm-offer-icon">
-              <ShoppingBag size={30} />
-            </div>
+            <Link to="/products" className="sm-view-all">
+              Shop Best Sellers <ArrowRight size={15} />
+            </Link>
           </div>
+          <ProductGrid products={bestSellers} />
+        </section>
+      )}
 
-          <div className="sm-offer-banner secondary">
+      {/* E. SPECIAL OFFERS (GENUINE DISCOUNTS ONLY) */}
+      {discountedProducts.length > 0 && (
+        <section>
+          <div className="sm-section-head">
             <div>
-              <span className="sm-offer-tag">
-                <BookOpen size={12} /> CAMPUS FAVORITES
+              <span className="sm-section-eyebrow">
+                <Tag size={13} style={{ verticalAlign: "text-top" }} /> GENUINE SAVINGS
               </span>
-              <h3>Books & Daily Stationery</h3>
-              <p>
-                {discountedProducts.length > 0
-                  ? `${discountedProducts.length} products currently have active discounts available.`
-                  : "Browse textbooks, notebooks, and everyday campus supplies."}
-              </p>
-              <Link
-                to="/shop/products?category=Books"
-                className="sm-offer-cta"
-              >
-                Browse Books <ArrowRight size={15} />
-              </Link>
+              <h2>Special Offers</h2>
+              <p>Active student discounts on textbooks, tech, and hostel essentials.</p>
             </div>
-            <div className="sm-offer-icon">
-              <BookOpen size={30} />
-            </div>
+            <Link to="/products" className="sm-view-all">
+              View Deals <ArrowRight size={15} />
+            </Link>
           </div>
-        </div>
-      </section>
+          <ProductGrid products={discountedProducts} />
+        </section>
+      )}
 
-      {/* E. NEW ARRIVALS */}
+      {/* F. NEW ARRIVALS */}
       <section>
         <div className="sm-section-head">
           <div>
@@ -243,7 +266,7 @@ export function ShopDashboard() {
             <h2>New Arrivals</h2>
             <p>Recently added products in the StudentMart catalog.</p>
           </div>
-          <Link to="/shop/products" className="sm-view-all">
+          <Link to="/products" className="sm-view-all">
             Explore Newest <ArrowRight size={15} />
           </Link>
         </div>
@@ -257,12 +280,32 @@ export function ShopDashboard() {
         )}
       </section>
 
-      {/* F. WHY STUDENTMART */}
+      {/* G. STUDENT ESSENTIALS */}
+      {studentEssentials.length > 0 && (
+        <section>
+          <div className="sm-section-head">
+            <div>
+              <span className="sm-section-eyebrow">SEMESTER READY</span>
+              <h2>Student Essentials</h2>
+              <p>Everyday hostel, lab, and stationery must-haves.</p>
+            </div>
+            <Link
+              to="/products?category=Hostel%20Essentials"
+              className="sm-view-all"
+            >
+              Explore Essentials <ArrowRight size={15} />
+            </Link>
+          </div>
+          <ProductGrid products={studentEssentials} />
+        </section>
+      )}
+
+      {/* H. WHY STUDENTMART */}
       <section>
         <div className="sm-section-head">
           <div>
             <span className="sm-section-eyebrow">THE STUDENTMART PROMISE</span>
-            <h2>Why StudentMart?</h2>
+            <h2>Why Choose StudentMart?</h2>
             <p>Built from the ground up for student convenience and trust.</p>
           </div>
         </div>
@@ -297,7 +340,7 @@ export function ShopDashboard() {
               <ShieldCheck size={22} />
             </div>
             <h3>Secure Payment Options</h3>
-            <p>Protected checkout with Cash on Delivery and verified payment support.</p>
+            <p>Protected checkout with Cash on Delivery and verified Razorpay support.</p>
           </div>
         </div>
       </section>
@@ -322,15 +365,7 @@ export function ShopProducts() {
     setCategory(paramCat);
   }, [searchParams]);
 
-  const categories = [
-    "All",
-    "Electronics",
-    "Books",
-    "Stationery",
-    "Accessories",
-    "Clothing",
-    "Other"
-  ];
+  const categories = ["All", ...ALL_CATEGORIES];
 
   const handleCategoryChange = (nextCategory) => {
     setCategory(nextCategory);
@@ -370,7 +405,9 @@ export function ShopProducts() {
         <div>
           <span className="page-eyebrow">CAMPUS MARKETPLACE</span>
           <h1>Browse Products</h1>
-          <p>Find what you need for campus life.</p>
+          <p>
+            Showing {shown.length} of {products.length} campus products.
+          </p>
         </div>
 
         <Link to="/shop/cart" className="primary-action">

@@ -393,6 +393,11 @@ export function AdminProducts() {
               "Electronics",
               "Books",
               "Stationery",
+              "Laptop Accessories",
+              "Bags & Backpacks",
+              "Hostel Essentials",
+              "Lab & Engineering",
+              "Daily Use",
               "Accessories",
               "Clothing",
               "Other"

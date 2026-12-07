@@ -8,11 +8,21 @@ const router = express.Router();
 router.use(protect);
 
 function validateAddressPayload(body) {
+  const houseBuilding = String(body.houseBuilding || "").trim();
+  const street = String(body.street || "").trim();
+  const area = String(body.area || "").trim();
+  const rawLine = String(body.addressLine || "").trim();
+  const composedLine =
+    rawLine || [houseBuilding, street, area].filter(Boolean).join(", ");
+
   const fields = {
     label: String(body.label || "Campus").trim().slice(0, 40) || "Campus",
     fullName: String(body.fullName || "").trim(),
     phone: String(body.phone || "").trim(),
-    addressLine: String(body.addressLine || "").trim(),
+    houseBuilding,
+    street,
+    area,
+    addressLine: composedLine,
     city: String(body.city || "").trim(),
     state: String(body.state || "").trim(),
     pincode: String(body.pincode || "").trim(),
@@ -27,7 +37,7 @@ function validateAddressPayload(body) {
     !fields.state ||
     !fields.pincode
   ) {
-    return { error: "All address fields (name, phone, address, city, state, PIN code) are required." };
+    return { error: "Full name, phone, address details, city, state, and PIN code are required." };
   }
 
   if (!/^\d{6}$/.test(fields.pincode)) {
@@ -111,6 +121,9 @@ router.put("/:addressId", async (req, res, next) => {
     target.label = data.label;
     target.fullName = data.fullName;
     target.phone = data.phone;
+    target.houseBuilding = data.houseBuilding;
+    target.street = data.street;
+    target.area = data.area;
     target.addressLine = data.addressLine;
     target.city = data.city;
     target.state = data.state;
