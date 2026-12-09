@@ -74,14 +74,21 @@ function OrderTimeline({ status }) {
   );
 }
 
+function formatPaymentMethod(method) {
+  if (!method || method === "COD") return "Cash on Delivery (COD)";
+  if (method === "UPI_DEMO") return "UPI Demo (Simulated)";
+  return method;
+}
+
 function PaymentBadge({ status }) {
   const cls =
-    status === "PAID"
+    status === "PAID" || status === "DEMO_PAID"
       ? "paid"
       : status === "FAILED"
       ? "failed"
       : "pending";
-  return <span className={`sm-pay-badge ${cls}`}>{status}</span>;
+  const label = status === "DEMO_PAID" ? "DEMO PAID (Simulated)" : status;
+  return <span className={`sm-pay-badge ${cls}`}>{label}</span>;
 }
 
 export function MyOrders() {
@@ -188,7 +195,7 @@ export function MyOrders() {
               <div className="sm-order-bottom">
                 <div className="sm-order-meta-info">
                   <span>
-                    <CreditCard size={14} /> {order.paymentMethod || "COD"}
+                    <CreditCard size={14} /> {formatPaymentMethod(order.paymentMethod)}
                   </span>
                   {order.shippingAddress && (
                     <span>
@@ -341,7 +348,7 @@ export function OrderDetail() {
             <h3>Payment Summary</h3>
             <div className="summary-line">
               <span>Payment Method</span>
-              <strong>{order.paymentMethod}</strong>
+              <strong>{formatPaymentMethod(order.paymentMethod)}</strong>
             </div>
             <div className="summary-line">
               <span>Payment Status</span>
@@ -418,7 +425,7 @@ export function AdminOrders() {
             ))}
             <div className="order-card-foot">
               <strong>
-                ₹{o.totalAmount.toLocaleString("en-IN")} · {o.paymentMethod || "COD"} ({o.paymentStatus})
+                ₹{o.totalAmount.toLocaleString("en-IN")} · {formatPaymentMethod(o.paymentMethod)} ({o.paymentStatus === "DEMO_PAID" ? "DEMO PAID" : o.paymentStatus})
               </strong>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <button

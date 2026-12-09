@@ -19,12 +19,12 @@ const orderSchema = new mongoose.Schema({
   },
   paymentMethod: {
     type: String,
-    enum: ["COD", "UPI", "CARD", "NETBANKING"],
+    enum: ["COD", "UPI_DEMO", "UPI", "CARD", "NETBANKING"],
     default: "COD"
   },
   paymentStatus: {
     type: String,
-    enum: ["PENDING", "PAID", "FAILED"],
+    enum: ["PENDING", "PAID", "DEMO_PAID", "FAILED"],
     default: "PENDING"
   },
   orderStatus: {

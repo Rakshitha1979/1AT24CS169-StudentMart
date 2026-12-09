@@ -340,7 +340,7 @@ export function ShopDashboard() {
               <ShieldCheck size={22} />
             </div>
             <h3>Secure Payment Options</h3>
-            <p>Protected checkout with Cash on Delivery and verified Razorpay support.</p>
+            <p>Protected checkout with convenient Cash on Delivery.</p>
           </div>
         </div>
       </section>

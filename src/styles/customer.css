@@ -2846,3 +2846,75 @@
   font-weight: 600;
   margin-bottom: 18px;
 }
+
+/* UPI Demo Payment Modal */
+.sm-demo-banner {
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--sm-primary-soft);
+  border: 1px solid #d7c7f7;
+  color: var(--sm-primary-dark);
+}
+
+.sm-demo-banner strong {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  margin-bottom: 4px;
+}
+
+.sm-demo-banner p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sm-text);
+}
+
+.sm-demo-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--sm-lavender);
+  border: 1px solid var(--sm-border);
+}
+
+.sm-demo-summary span {
+  font-size: 13.5px;
+  color: var(--sm-text-muted);
+  font-weight: 600;
+}
+
+.sm-demo-summary strong {
+  font-size: 20px;
+  color: var(--sm-primary-dark);
+}
+
+.sm-demo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sm-demo-actions .primary-action {
+  justify-content: center;
+}
+
+.sm-demo-fail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border-radius: 11px;
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  color: #c93b4b;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.sm-demo-fail-btn:hover:not(:disabled) {
+  background: #ffe4e6;
+}

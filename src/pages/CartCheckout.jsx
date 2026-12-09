@@ -1,19 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  AlertCircle,
   ArrowLeft,
   Banknote,
-  Building2,
   Check,
-  CreditCard,
   MapPin,
   Minus,
   Package,
   Plus,
   ShieldCheck,
   ShoppingCart,
-  Smartphone,
   Trash2,
   Truck
 } from "lucide-react";
@@ -205,24 +201,6 @@ export function CartPage() {
   );
 }
 
-const PAYMENT_METHODS = [
-  { id: "COD", label: "Cash on Delivery", desc: "Pay when your order arrives", icon: Banknote },
-  { id: "UPI", label: "UPI", desc: "Google Pay, PhonePe, Paytm via Razorpay", icon: Smartphone },
-  { id: "CARD", label: "Debit / Credit Card", desc: "Visa, Mastercard, RuPay via Razorpay", icon: CreditCard },
-  { id: "NETBANKING", label: "Net Banking", desc: "All major banks via Razorpay", icon: Building2 }
-];
-
-function loadRazorpayScript() {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 export function CheckoutPage() {
   const { cartItems, clearCart, cartTotal, deliveryFee, finalTotal } = useCart();
   const { user, refreshUser } = useAuth();
@@ -244,11 +222,6 @@ export function CheckoutPage() {
     pincode: defaultAddr?.pincode || ""
   });
   const [saveAddress, setSaveAddress] = useState(savedAddresses.length === 0);
-  const [paymentMethod, setPaymentMethod] = useState("COD");
-  const [paymentConfig, setPaymentConfig] = useState({
-    onlinePaymentsEnabled: false,
-    keyId: null
-  });
   const [clientRequestId] = useState(
     () => `sm_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
   );
@@ -257,15 +230,12 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api
-      .get("/orders/payment-config")
-      .then(({ data }) => setPaymentConfig(data))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
     const def = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
-    if (def && (selectedAddressId === "custom" || !savedAddresses.some((a) => a._id === selectedAddressId))) {
+    if (
+      def &&
+      (selectedAddressId === "custom" ||
+        !savedAddresses.some((a) => a._id === selectedAddressId))
+    ) {
       setSelectedAddressId(def._id);
     }
   }, [savedAddresses]);
@@ -291,20 +261,10 @@ export function CheckoutPage() {
     setAddress({ ...address, [e.target.name]: e.target.value });
   };
 
-  const isOnlineMethod = paymentMethod !== "COD";
-  const onlineUnavailable = isOnlineMethod && !paymentConfig.onlinePaymentsEnabled;
-
   const submit = async (e) => {
     e.preventDefault();
     setError("");
     if (!cartItems.length) return setError("Your cart is empty.");
-
-    if (onlineUnavailable) {
-      setError(
-        "Razorpay test credentials are not configured on the server. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to server/.env, or select Cash on Delivery."
-      );
-      return;
-    }
 
     setBusy(true);
     try {
@@ -324,83 +284,18 @@ export function CheckoutPage() {
         quantity: i.quantity
       }));
 
-      if (paymentMethod === "COD") {
-        const { data } = await api.post("/orders", {
-          items: itemsPayload,
-          shippingAddress: address,
-          clientRequestId
-        });
-        clearCart();
-        navigate(`/shop/orders?placed=${data._id}`);
-        return;
-      }
-
-      // Online Payment via Razorpay Test Mode
-      const sdkLoaded = await loadRazorpayScript();
-      if (!sdkLoaded) {
-        throw new Error("Unable to load Razorpay payment gateway. Check your connection.");
-      }
-
-      const { data: rzpOrder } = await api.post("/orders/razorpay/create-order", {
+      const { data } = await api.post("/orders", {
         items: itemsPayload,
         shippingAddress: address,
-        paymentMethod,
+        paymentMethod: "COD",
         clientRequestId
       });
 
-      const options = {
-        key: rzpOrder.keyId,
-        amount: rzpOrder.amount,
-        currency: rzpOrder.currency || "INR",
-        name: "StudentMart",
-        description: "Campus Marketplace Order (Test Mode)",
-        order_id: rzpOrder.razorpayOrderId,
-        prefill: {
-          name: address.fullName,
-          email: user?.email || "",
-          contact: address.phone
-        },
-        theme: { color: "#8050dc" },
-        handler: async (response) => {
-          try {
-            const { data: verified } = await api.post("/orders/razorpay/verify", {
-              orderId: rzpOrder.order._id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature
-            });
-            clearCart();
-            navigate(`/shop/orders?placed=${verified.order._id}`);
-          } catch (verifyErr) {
-            setError(
-              verifyErr.response?.data?.message ||
-                "Payment verification failed. Your order was not confirmed."
-            );
-            setBusy(false);
-          }
-        },
-        modal: {
-          ondismiss: async () => {
-            await api
-              .post("/orders/razorpay/fail", { orderId: rzpOrder.order._id })
-              .catch(() => {});
-            setError("Payment was cancelled before completion. Stock has been restored.");
-            setBusy(false);
-          }
-        }
-      };
-
-      const razorpay = new window.Razorpay(options);
-      razorpay.on("payment.failed", async (resp) => {
-        await api
-          .post("/orders/razorpay/fail", { orderId: rzpOrder.order._id })
-          .catch(() => {});
-        setError(resp?.error?.description || "Online payment failed. Please try again.");
-        setBusy(false);
-      });
-      razorpay.open();
+      clearCart();
+      navigate(`/shop/orders?placed=${data._id}`);
     } catch (err) {
       setError(err.response?.data?.message || err.message || "Unable to place order.");
+    } finally {
       setBusy(false);
     }
   };
@@ -508,47 +403,21 @@ export function CheckoutPage() {
             </div>
             <div>
               <h2>Payment Method</h2>
-              <p>Select Cash on Delivery or online payment via Razorpay Test Mode.</p>
+              <p>Cash on Delivery is the supported payment method for StudentMart orders.</p>
             </div>
           </div>
 
           <div className="sm-payment-grid">
-            {PAYMENT_METHODS.map(({ id, label, desc, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className={`sm-payment-option ${paymentMethod === id ? "selected" : ""}`}
-                onClick={() => {
-                  setPaymentMethod(id);
-                  setError("");
-                }}
-              >
-                <div className="sm-payment-icon">
-                  <Icon size={20} />
-                </div>
-                <div>
-                  <strong>{label}</strong>
-                  <span>{desc}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {onlineUnavailable && (
-            <div className="sm-payment-setup-note">
-              <AlertCircle size={18} />
+            <div className="sm-payment-option selected">
+              <div className="sm-payment-icon">
+                <Banknote size={20} />
+              </div>
               <div>
-                <strong>Razorpay Test Mode Not Configured</strong>
-                <p>
-                  To enable UPI, Card, and Net Banking payments, add{" "}
-                  <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> to{" "}
-                  <code>server/.env</code> and restart the backend. No card details are
-                  stored in StudentMart. You can still place orders using{" "}
-                  <strong>Cash on Delivery</strong>.
-                </p>
+                <strong>Cash on Delivery (COD)</strong>
+                <span>Pay in cash when your order arrives at your delivery address</span>
               </div>
             </div>
-          )}
+          </div>
         </section>
 
         {/* Order Summary */}
@@ -575,8 +444,8 @@ export function CheckoutPage() {
             </strong>
           </div>
           <div className="summary-line">
-            <span>Selected Payment</span>
-            <strong>{paymentMethod}</strong>
+            <span>Payment Method</span>
+            <strong>Cash on Delivery (COD)</strong>
           </div>
           <div className="summary-total">
             <span>Final Amount</span>
@@ -589,13 +458,9 @@ export function CheckoutPage() {
         <div className="form-actions">
           <button
             className="save-product-button"
-            disabled={busy || !cartItems.length || onlineUnavailable}
+            disabled={busy || !cartItems.length}
           >
-            {busy
-              ? "Processing..."
-              : paymentMethod === "COD"
-              ? "Place COD Order"
-              : `Pay ₹${finalTotal.toLocaleString("en-IN")} via Razorpay`}
+            {busy ? "Placing Order..." : `Place COD Order (₹${finalTotal.toLocaleString("en-IN")})`}
           </button>
         </div>
       </form>

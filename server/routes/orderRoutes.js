@@ -1,5 +1,4 @@
 import express from "express";
-import crypto from "crypto";
 import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
@@ -10,20 +9,11 @@ const router = express.Router();
 
 const FREE_DELIVERY_THRESHOLD = 499;
 const STANDARD_DELIVERY_FEE = 40;
-const ONLINE_METHODS = ["UPI", "CARD", "NETBANKING"];
+const SUPPORTED_PAYMENT_METHODS = ["COD"];
 
 function computeDeliveryFee(subtotal) {
   if (subtotal <= 0) return 0;
   return subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : STANDARD_DELIVERY_FEE;
-}
-
-function isRazorpayConfigured() {
-  return Boolean(
-    process.env.RAZORPAY_KEY_ID &&
-      process.env.RAZORPAY_KEY_SECRET &&
-      process.env.RAZORPAY_KEY_ID.trim() &&
-      process.env.RAZORPAY_KEY_SECRET.trim()
-  );
 }
 
 function validateShippingAddress(shippingAddress) {
@@ -107,16 +97,6 @@ async function restoreOrderStock(orderItems) {
   }
 }
 
-// Public-to-authenticated payment capability check (never exposes secret)
-router.get("/payment-config", protect, (_req, res) => {
-  const configured = isRazorpayConfigured();
-  res.json({
-    onlinePaymentsEnabled: configured,
-    keyId: configured ? process.env.RAZORPAY_KEY_ID : null,
-    methods: ["COD", "UPI", "CARD", "NETBANKING"]
-  });
-});
-
 // Validate cart stock & compute authoritative totals before checkout
 router.post("/validate-stock", protect, async (req, res, next) => {
   try {
@@ -178,7 +158,19 @@ router.post("/validate-stock", protect, async (req, res, next) => {
 
 // Place Cash on Delivery order
 router.post("/", protect, async (req, res, next) => {
-  const { items, shippingAddress, clientRequestId } = req.body;
+  const {
+    items,
+    shippingAddress,
+    clientRequestId,
+    paymentMethod = "COD"
+  } = req.body;
+
+  if (!SUPPORTED_PAYMENT_METHODS.includes(paymentMethod)) {
+    return res.status(400).json({
+      message: "Only Cash on Delivery (COD) is supported."
+    });
+  }
+
   if (!Array.isArray(items) || items.length === 0 || !validateShippingAddress(shippingAddress)) {
     return res.status(400).json({
       message: "Cart items and complete delivery address are required."
@@ -224,199 +216,6 @@ router.post("/", protect, async (req, res, next) => {
         ).catch(() => {});
       }
     }
-    next(error);
-  }
-});
-
-// Create Razorpay Test Mode order for UPI / Card / Net Banking
-router.post("/razorpay/create-order", protect, async (req, res, next) => {
-  const { items, shippingAddress, paymentMethod, clientRequestId } = req.body;
-
-  if (!isRazorpayConfigured()) {
-    return res.status(503).json({
-      message:
-        "Razorpay test credentials are not configured on the server. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to server/.env or use Cash on Delivery."
-    });
-  }
-
-  if (!ONLINE_METHODS.includes(paymentMethod)) {
-    return res.status(400).json({ message: "Select a valid online payment method." });
-  }
-
-  if (!Array.isArray(items) || items.length === 0 || !validateShippingAddress(shippingAddress)) {
-    return res.status(400).json({
-      message: "Cart items and complete delivery address are required."
-    });
-  }
-
-  if (clientRequestId) {
-    const existing = await Order.findOne({
-      user: req.user._id,
-      clientRequestId: String(clientRequestId)
-    });
-    if (existing && existing.razorpayOrderId) {
-      return res.json({
-        order: existing,
-        razorpayOrderId: existing.razorpayOrderId,
-        amount: Math.round(existing.totalAmount * 100),
-        currency: "INR",
-        keyId: process.env.RAZORPAY_KEY_ID
-      });
-    }
-  }
-
-  let reserved;
-  try {
-    reserved = await reserveOrderItems(items);
-    const deliveryFee = computeDeliveryFee(reserved.subtotal);
-    const totalAmount = reserved.subtotal + deliveryFee;
-    const amountPaise = Math.round(totalAmount * 100);
-
-    const auth = Buffer.from(
-      `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`
-    ).toString("base64");
-
-    const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: "INR",
-        receipt: `sm_${Date.now()}`
-      })
-    });
-
-    const rzpData = await rzpRes.json();
-    if (!rzpRes.ok || !rzpData?.id) {
-      throw Object.assign(
-        new Error(rzpData?.error?.description || "Unable to initialize Razorpay payment."),
-        { status: 502 }
-      );
-    }
-
-    const order = await Order.create({
-      user: req.user._id,
-      items: reserved.orderItems,
-      shippingAddress,
-      paymentMethod,
-      paymentStatus: "PENDING",
-      orderStatus: "PLACED",
-      subtotal: reserved.subtotal,
-      deliveryFee,
-      totalAmount,
-      razorpayOrderId: rzpData.id,
-      clientRequestId: clientRequestId ? String(clientRequestId) : ""
-    });
-
-    res.status(201).json({
-      order,
-      razorpayOrderId: rzpData.id,
-      amount: rzpData.amount,
-      currency: rzpData.currency,
-      keyId: process.env.RAZORPAY_KEY_ID
-    });
-  } catch (error) {
-    if (reserved?.decremented) {
-      for (const item of reserved.decremented) {
-        await Product.updateOne(
-          { _id: item.id },
-          { $inc: { stock: item.quantity } }
-        ).catch(() => {});
-      }
-    }
-    next(error);
-  }
-});
-
-// Verify Razorpay payment signature on the backend
-router.post("/razorpay/verify", protect, async (req, res, next) => {
-  try {
-    if (!isRazorpayConfigured()) {
-      return res.status(503).json({ message: "Razorpay is not configured." });
-    }
-
-    const {
-      orderId,
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature
-    } = req.body;
-
-    if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return res.status(400).json({ message: "Incomplete payment verification details." });
-    }
-
-    const order = await Order.findOne({
-      _id: orderId,
-      user: req.user._id,
-      razorpayOrderId: razorpay_order_id
-    });
-
-    if (!order) {
-      return res.status(404).json({ message: "Order not found." });
-    }
-
-    if (order.paymentStatus === "PAID") {
-      return res.json({ message: "Payment already verified.", order });
-    }
-
-    const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest("hex");
-
-    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
-    const expBuf = Buffer.from(expectedSignature, "utf8");
-    const validSignature =
-      sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
-
-    if (!validSignature) {
-      order.paymentStatus = "FAILED";
-      order.orderStatus = "CANCELLED";
-      await order.save();
-      await restoreOrderStock(order.items);
-      return res.status(400).json({
-        message: "Payment signature verification failed. Order was not confirmed."
-      });
-    }
-
-    order.paymentStatus = "PAID";
-    order.orderStatus = "CONFIRMED";
-    order.razorpayPaymentId = razorpay_payment_id;
-    await order.save();
-
-    res.json({ message: "Payment verified successfully.", order });
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Mark abandoned/failed Razorpay payment and restore stock
-router.post("/razorpay/fail", protect, async (req, res, next) => {
-  try {
-    const { orderId } = req.body;
-    if (!mongoose.isValidObjectId(orderId)) {
-      return res.status(400).json({ message: "Invalid order ID." });
-    }
-
-    const order = await Order.findOne({ _id: orderId, user: req.user._id });
-    if (!order) return res.status(404).json({ message: "Order not found." });
-    if (order.paymentStatus === "PAID") {
-      return res.status(409).json({ message: "Paid order cannot be marked failed." });
-    }
-
-    if (order.orderStatus !== "CANCELLED") {
-      order.paymentStatus = "FAILED";
-      order.orderStatus = "CANCELLED";
-      await order.save();
-      await restoreOrderStock(order.items);
-    }
-
-    res.json({ message: "Payment cancelled and stock restored.", order });
-  } catch (error) {
     next(error);
   }
 });

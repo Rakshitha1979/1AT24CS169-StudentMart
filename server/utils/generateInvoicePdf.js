@@ -136,11 +136,22 @@ export function generateInvoicePdf(order, res) {
     .fontSize(10)
     .text("ORDER & PAYMENT DETAILS", 317, cardY + 12);
 
+  const paymentMethodLabel =
+    order.paymentMethod === "COD" || !order.paymentMethod
+      ? "Cash on Delivery (COD)"
+      : order.paymentMethod === "UPI_DEMO"
+      ? "UPI Demo (Simulated)"
+      : order.paymentMethod;
+  const paymentStatusLabel =
+    order.paymentStatus === "DEMO_PAID"
+      ? "DEMO PAID (Simulated)"
+      : order.paymentStatus || "PENDING";
+
   const metaRows = [
     ["Order ID:", `#${shortId}`],
     ["Order Date:", formatDate(order.createdAt)],
-    ["Payment Method:", order.paymentMethod || "COD"],
-    ["Payment Status:", order.paymentStatus || "PENDING"],
+    ["Payment Method:", paymentMethodLabel],
+    ["Payment Status:", paymentStatusLabel],
     ["Order Status:", order.orderStatus || "PLACED"]
   ];
 
