@@ -14,7 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import LocationModal from "../components/LocationModal";
 
 export default function Profile() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, updateUser } = useAuth();
   const isAdmin = user?.role === "admin";
   const savedAddresses = user?.savedAddresses || [];
 
@@ -43,7 +43,7 @@ export default function Profile() {
   const [pwErr, setPwErr] = useState("");
 
   useEffect(() => {
-    if (user) {
+    if (user && !editing) {
       setFormData({
         name: user.name || "",
         email: user.email || "",
@@ -53,14 +53,16 @@ export default function Profile() {
         address: user.address || ""
       });
     }
-  }, [user]);
+  }, [user, editing]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleEdit = () => {
+  const handleEdit = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     setEditing(true);
     setMessage("");
     setError("");
@@ -95,6 +97,9 @@ export default function Profile() {
     try {
       setSaving(true);
       const { data } = await api.put("/profile/me", formData);
+      if (data?.user) {
+        updateUser(data.user);
+      }
       await refreshUser();
       setFormData({
         name: data.user.name || "",
@@ -258,15 +263,27 @@ export default function Profile() {
 
           <div className="profile-actions">
             {!editing ? (
-              <button type="button" className="profile-edit-btn" onClick={handleEdit}>
+              <button
+                key="edit-profile-btn"
+                type="button"
+                className="profile-edit-btn"
+                onClick={handleEdit}
+              >
                 <Pencil size={15} /> Edit Profile
               </button>
             ) : (
               <>
-                <button type="submit" className="profile-save-btn" disabled={saving}>
+                <button
+                  key="save-profile-btn"
+                  type="button"
+                  className="profile-save-btn"
+                  onClick={handleSave}
+                  disabled={saving}
+                >
                   <Save size={15} /> {saving ? "Saving..." : "Save Changes"}
                 </button>
                 <button
+                  key="cancel-profile-btn"
                   type="button"
                   className="profile-cancel-btn"
                   onClick={handleCancel}

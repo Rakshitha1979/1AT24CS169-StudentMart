@@ -38,8 +38,12 @@ export function AuthProvider({ children }) {
     try { await api.post("/auth/logout"); } finally { setUser(null); }
   };
 
+  const updateUser = (nextUser) => {
+    if (nextUser) setUser(nextUser);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, authLoading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, authLoading, login, register, logout, refreshUser, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

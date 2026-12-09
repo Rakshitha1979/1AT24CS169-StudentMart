@@ -116,7 +116,7 @@ export default function CustomerNavbar() {
             to={productsPath}
             className={({ isActive }) => `cust-nav-link ${isActive ? "active" : ""}`}
           >
-            Products
+            Browse Products
           </NavLink>
 
           {user && (
@@ -282,7 +282,7 @@ export default function CustomerNavbar() {
             Home
           </NavLink>
           <NavLink to={productsPath} className="cust-mobile-link" onClick={closeAllMenus}>
-            Products
+            Browse Products
           </NavLink>
           <NavLink to={aboutPath} className="cust-mobile-link" onClick={closeAllMenus}>
             About Us

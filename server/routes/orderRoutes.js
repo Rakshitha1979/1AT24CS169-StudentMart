@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import { protect, requireAdmin } from "../middleware/authMiddleware.js";
+import { generateInvoicePdf } from "../utils/generateInvoicePdf.js";
 
 const router = express.Router();
 
@@ -447,6 +448,34 @@ router.get("/:id", protect, async (req, res, next) => {
     }
 
     res.json(order);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Download PDF invoice (customer can only download their own order; admin can download any)
+router.get("/:id/invoice", protect, async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid order ID." });
+    }
+
+    const order = await Order.findById(req.params.id)
+      .populate("user", "name email phone")
+      .lean();
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+
+    const isOwner = order.user?._id?.toString() === req.user._id.toString();
+    if (!isOwner && req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "You are not authorized to download this invoice."
+      });
+    }
+
+    generateInvoicePdf(order, res);
   } catch (error) {
     next(error);
   }

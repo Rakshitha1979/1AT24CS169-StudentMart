@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Save } from "lucide-react";
-import api, { API_BASE } from "../api";
+import api from "../api";
 import { useProducts } from "../context/ProductContext";
+import { getProductImageUrl } from "../components/ProductCard";
 
 const categories = [
   "Electronics",
@@ -46,7 +47,7 @@ export default function ProductForm({editing=false}) {
       <div className="form-field"><label>Price (₹)</label><input name="price" type="number" min="0" step="0.01" value={form.price} onChange={change} required/></div>
       <div className="form-field"><label>Stock</label><input name="stock" type="number" min="0" step="1" value={form.stock} onChange={change} required/></div>
       <div className="form-field full-width"><label>Category</label><select name="category" value={form.category} onChange={change} required><option value="">Select category</option>{categories.map(c=><option key={c}>{c}</option>)}</select></div>
-      <div className="form-field full-width"><label>Product image (JPG, PNG, WEBP; max 5 MB)</label>{oldImage&&!image&&<img className="image-preview" src={`${API_BASE}${oldImage}`} alt="Current product"/>}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f&&f.size>5*1024*1024){setError("Image must be 5 MB or smaller.");e.target.value="";}else setImage(f||null);}}/></div>
+      <div className="form-field full-width"><label>Product image (JPG, PNG, WEBP; max 5 MB)</label>{oldImage&&!image&&<img className="image-preview" src={getProductImageUrl(oldImage)} alt="Current product"/>}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f&&f.size>5*1024*1024){setError("Image must be 5 MB or smaller.");e.target.value="";}else setImage(f||null);}}/></div>
     </div></section>{error&&<div className="form-error">{error}</div>}<div className="form-actions"><button className="save-product-button" disabled={busy}><Save size={16}/>{busy?"Saving...":"Save Product"}</button></div></form>
   </div>;
 }

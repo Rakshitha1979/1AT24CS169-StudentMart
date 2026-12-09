@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   CreditCard,
+  Download,
   Eye,
   MapPin,
   Package,
@@ -13,6 +14,30 @@ import {
 } from "lucide-react";
 import api from "../api";
 import { getProductImageUrl } from "../components/ProductCard";
+
+async function downloadOrderInvoice(orderId, setBusyId, setErr) {
+  try {
+    setErr?.("");
+    setBusyId?.(orderId);
+    const response = await api.get(`/orders/${orderId}/invoice`, {
+      responseType: "blob"
+    });
+    const blob = new Blob([response.data], { type: "application/pdf" });
+    const url = window.URL.createObjectURL(blob);
+    const shortId = String(orderId).slice(-8).toUpperCase();
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `StudentMart_Invoice_${shortId}.pdf`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (err) {
+    setErr?.(err.response?.data?.message || "Unable to download invoice PDF.");
+  } finally {
+    setBusyId?.("");
+  }
+}
 
 const TRACKING_STEPS = ["PLACED", "CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"];
 
@@ -63,6 +88,7 @@ export function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [downloadingId, setDownloadingId] = useState("");
   const [searchParams] = useSearchParams();
   const placedId = searchParams.get("placed");
 
@@ -176,6 +202,15 @@ export function MyOrders() {
                   <strong>
                     Total: ₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}
                   </strong>
+                  <button
+                    type="button"
+                    className="sm-invoice-btn"
+                    disabled={downloadingId === order._id}
+                    onClick={() => downloadOrderInvoice(order._id, setDownloadingId, setError)}
+                  >
+                    <Download size={14} />{" "}
+                    {downloadingId === order._id ? "Downloading..." : "Download Invoice"}
+                  </button>
                   <Link to={`/shop/orders/${order._id}`} className="sm-order-detail-btn">
                     <Eye size={14} /> View Details
                   </Link>
@@ -194,6 +229,7 @@ export function OrderDetail() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [downloadingId, setDownloadingId] = useState("");
 
   useEffect(() => {
     setLoading(true);
@@ -230,9 +266,20 @@ export function OrderDetail() {
           <h1>Order #{order._id.slice(-8).toUpperCase()}</h1>
           <p>Placed on {new Date(order.createdAt).toLocaleString("en-IN")}</p>
         </div>
-        <Link to="/shop/orders" className="back-button">
-          <ArrowLeft size={16} /> Back to My Orders
-        </Link>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="primary-action"
+            disabled={downloadingId === order._id}
+            onClick={() => downloadOrderInvoice(order._id, setDownloadingId, setError)}
+          >
+            <Download size={16} />{" "}
+            {downloadingId === order._id ? "Downloading..." : "Download Invoice"}
+          </button>
+          <Link to="/shop/orders" className="back-button">
+            <ArrowLeft size={16} /> Back to My Orders
+          </Link>
+        </div>
       </div>
 
       <div className="sm-order-card" style={{ marginBottom: 20 }}>
@@ -322,6 +369,7 @@ export function OrderDetail() {
 export function AdminOrders() {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
+  const [downloadingId, setDownloadingId] = useState("");
   const load = () =>
     api
       .get("/orders")
@@ -372,18 +420,29 @@ export function AdminOrders() {
               <strong>
                 ₹{o.totalAmount.toLocaleString("en-IN")} · {o.paymentMethod || "COD"} ({o.paymentStatus})
               </strong>
-              <select
-                value={o.orderStatus}
-                onChange={(e) => update(o._id, e.target.value)}
-                disabled={["DELIVERED", "CANCELLED"].includes(o.orderStatus)}
-              >
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="sm-invoice-btn"
+                  disabled={downloadingId === o._id}
+                  onClick={() => downloadOrderInvoice(o._id, setDownloadingId, setError)}
+                >
+                  <Download size={13} />{" "}
+                  {downloadingId === o._id ? "..." : "Invoice"}
+                </button>
+                <select
+                  value={o.orderStatus}
+                  onChange={(e) => update(o._id, e.target.value)}
+                  disabled={["DELIVERED", "CANCELLED"].includes(o.orderStatus)}
+                >
                 <option value="PLACED">Placed</option>
                 <option value="CONFIRMED">Confirmed</option>
                 <option value="PACKED">Packed</option>
                 <option value="SHIPPED">Shipped</option>
-                <option value="DELIVERED">Delivered</option>
-                <option value="CANCELLED">Cancel order</option>
-              </select>
+                  <option value="DELIVERED">Delivered</option>
+                  <option value="CANCELLED">Cancel order</option>
+                </select>
+              </div>
             </div>
           </article>
         ))}

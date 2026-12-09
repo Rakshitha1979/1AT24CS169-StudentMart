@@ -6,6 +6,20 @@ import { protect } from "../middleware/authMiddleware.js";
 const router = express.Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function formatProfileUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    phone: user.phone || "",
+    department: user.department || "",
+    year: user.year || "",
+    address: user.address || "",
+    savedAddresses: user.savedAddresses || []
+  };
+}
+
 // VIEW PROFILE
 router.get("/me", protect, async (req, res, next) => {
   try {
@@ -13,7 +27,7 @@ router.get("/me", protect, async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ message: "User not found." });
     }
-    return res.json({ user });
+    return res.json({ user: formatProfileUser(user) });
   } catch (error) {
     next(error);
   }
@@ -67,7 +81,7 @@ router.put("/me", protect, async (req, res, next) => {
 
     return res.json({
       message: "Profile updated successfully.",
-      user
+      user: formatProfileUser(user)
     });
   } catch (error) {
     next(error);
